@@ -10,6 +10,7 @@ const copiar = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
 const ahora = () => new Date().toISOString();
 const texto = (valor: unknown) => String(valor ?? '').trim();
 function fallo(mensaje: string, status = 422): never { throw new HttpErrorResponse({ status, error: { message: mensaje } }); }
+function errorAlmacenamiento(mensaje: string): HttpErrorResponse { return new HttpErrorResponse({ status: 500, error: { message: mensaje } }); }
 function requerido(d: Entrada, campo: string): string { const v = texto(d[campo]); if (!v) fallo(`El campo ${campo} es obligatorio.`); return v; }
 function fecha(valor: unknown): string {
   const s = texto(valor); const d = new Date(`${s}T12:00:00Z`);
@@ -35,6 +36,7 @@ function horaZona(dia: string, hora: string, z: string): string {
 @Injectable({ providedIn: 'root' })
 export class ServicioDemoLocal {
   private cola: Promise<unknown> = Promise.resolve();
+  private archivosDb: Promise<IDBDatabase> | null = null;
   private leer(): DatosDemo {
     let raw: string | null;
     try { raw = localStorage.getItem(DATOS); } catch { return fallo('Permite el almacenamiento local para usar la demostración.'); }
@@ -47,6 +49,48 @@ export class ServicioDemoLocal {
   }
   private guardar(d: DatosDemo): void {
     try { localStorage.setItem(DATOS, JSON.stringify(d)); } catch { fallo('No se han guardado los cambios: el almacenamiento está lleno o bloqueado. Prueba con una fotografía más pequeña.'); }
+  }
+  private abrirArchivos(): Promise<IDBDatabase> {
+    this.archivosDb ??= new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(errorAlmacenamiento('Este navegador no permite guardar archivos para la demostración.')); return; }
+      const solicitud = indexedDB.open('petcare-demo-archivos', 1);
+      solicitud.onupgradeneeded = () => solicitud.result.createObjectStore('archivos');
+      solicitud.onsuccess = () => resolve(solicitud.result);
+      solicitud.onerror = () => reject(errorAlmacenamiento('No se pudo abrir el almacenamiento local de archivos.'));
+      solicitud.onblocked = () => reject(errorAlmacenamiento('Cierra otras pestañas de PetCare y vuelve a intentarlo.'));
+    });
+    return this.archivosDb;
+  }
+  private async guardarArchivoLocal(clave: string, archivo: Blob): Promise<void> {
+    const db = await this.abrirArchivos();
+    await new Promise<void>((resolve, reject) => {
+      const transaccion = db.transaction('archivos', 'readwrite');
+      transaccion.objectStore('archivos').put(archivo, clave);
+      transaccion.oncomplete = () => resolve();
+      transaccion.onerror = () => reject(errorAlmacenamiento('No se pudo guardar el archivo en este navegador.'));
+      transaccion.onabort = () => reject(errorAlmacenamiento('Se canceló el guardado del archivo.'));
+    });
+  }
+  private async leerArchivoLocal(clave: string): Promise<Blob> {
+    const db = await this.abrirArchivos();
+    return new Promise<Blob>((resolve, reject) => {
+      const transaccion = db.transaction('archivos', 'readonly');
+      const solicitud = transaccion.objectStore('archivos').get(clave);
+      solicitud.onsuccess = () => solicitud.result instanceof Blob
+        ? resolve(solicitud.result)
+        : reject(errorAlmacenamiento('No se encuentra el archivo guardado en este navegador.'));
+      solicitud.onerror = () => reject(errorAlmacenamiento('No se pudo leer el archivo guardado.'));
+    });
+  }
+  private async eliminarArchivoLocal(clave: string): Promise<void> {
+    const db = await this.abrirArchivos();
+    await new Promise<void>((resolve, reject) => {
+      const transaccion = db.transaction('archivos', 'readwrite');
+      transaccion.objectStore('archivos').delete(clave);
+      transaccion.oncomplete = () => resolve();
+      transaccion.onerror = () => reject(errorAlmacenamiento('No se pudo eliminar el archivo local.'));
+      transaccion.onabort = () => reject(errorAlmacenamiento('Se canceló la eliminación del archivo local.'));
+    });
   }
   private cerrar(): void { sessionStorage.removeItem(SESION); localStorage.removeItem(SESION); }
   private abrir(id: number, recordar = false): void {
@@ -124,6 +168,14 @@ export class ServicioDemoLocal {
     } else fallo('Recurso no encontrado.', 404);
     return copiar(resultado) as T;
   }
+  async urlArchivo(ruta: string): Promise<string> {
+    const d = this.leer(); const p = new URL(ruta, 'https://demo.invalid/').pathname.split('/').filter(Boolean);
+    if (p[0] !== 'mascotas' || p[2] !== 'historial' || p[3] !== 'archivos' || p[5] !== 'contenido') return fallo('Archivo no encontrado.', 404);
+    const u = this.usuario(d); const mascota = this.mascota(d, Number(p[1]), u);
+    const registro = d.historial.find(r => r.id === Number(p[4]) && r.mascota_id === mascota.id && r.clase === 'archivos' && !r['eliminado_en']);
+    if (!registro) return fallo('Archivo no encontrado.', 404);
+    return URL.createObjectURL(await this.leerArchivoLocal(`${mascota.id}:${registro.id}`));
+  }
 
   enviar<T>(metodo: 'POST' | 'PATCH' | 'DELETE', ruta: string, datos: unknown = {}): Promise<T> {
     const tarea = this.cola.then(() => this.escribir(metodo, ruta, datos));
@@ -180,6 +232,8 @@ export class ServicioDemoLocal {
           else if (otros.length) { m.propietario_id = otros[0].usuario_id; d.colaboradores = d.colaboradores.filter(c => !(c.mascota_id === m.id && c.usuario_id === m.propietario_id)); }
           else {
             const tratamientos = d.tratamientos.filter(t => t.mascota_id === m.id).map(t => t.id);
+            const adjuntos = d.historial.filter(r => r.mascota_id === m.id && r.clase === 'archivos');
+            await Promise.all(adjuntos.map(r => this.eliminarArchivoLocal(`${m.id}:${r.id}`)));
             d.mascotas = d.mascotas.filter(a => a.id !== m.id);
             d.historial = d.historial.filter(a => a.mascota_id !== m.id);
             d.tratamientos = d.tratamientos.filter(a => a.mascota_id !== m.id);
@@ -201,7 +255,8 @@ export class ServicioDemoLocal {
           m.foto_url = await new Promise<string>((resolve, reject) => { const lector = new FileReader(); lector.onload = () => resolve(String(lector.result)); lector.onerror = () => reject(new Error('No se pudo leer la fotografía.')); lector.readAsDataURL(foto); });
         }
         resultado = this.presentar(d, m, u);
-      } else if (p[2] === 'historial') resultado = this.escribirHistorial(d, u, m, p, metodo, entrada);
+      } else if (p[2] === 'historial' && p[3] === 'archivos') return this.escribirArchivo(d, u, m, p, metodo, datos);
+      else if (p[2] === 'historial') resultado = this.escribirHistorial(d, u, m, p, metodo, entrada);
       else if (p[2] === 'agenda') resultado = this.escribirAgenda(d, u, m, p, metodo, entrada);
       else if (p[2] === 'tratamientos') resultado = this.escribirTratamiento(d, u, m, p, metodo, entrada);
       else if (p[2] === 'codigos') {
@@ -218,6 +273,50 @@ export class ServicioDemoLocal {
       } else fallo('Operación no disponible en la demostración.', 404);
     } else fallo('Operación no encontrada.', 404);
     this.guardar(d); return copiar(resultado);
+  }
+
+  private async escribirArchivo(d: DatosDemo, u: Usuario, m: MascotaApi, p: string[], metodo: string, datos: unknown): Promise<unknown> {
+    const form = datos instanceof FormData ? datos : null;
+    if (metodo === 'POST') {
+      const archivo = form?.get('archivo');
+      if (!(archivo instanceof File)) fallo('Selecciona un archivo para subir.');
+      if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(archivo.type)) fallo('Selecciona una imagen JPG, PNG o WebP, o un PDF.');
+      if (archivo.size > 10 * 1024 * 1024) fallo('El archivo no puede superar 10 MB.');
+      const fechaArchivo = fecha(form?.get('fecha_archivo'));
+      if (fechaArchivo > fechaZona(new Date(), m.zona_horaria)) fallo('La fecha del registro no puede ser futura.');
+      const comentario = texto(form?.get('comentario'));
+      if (comentario.length > 5000) fallo('El comentario no puede superar 5000 caracteres.');
+      const id = d.siguienteId++; const clave = `${m.id}:${id}`;
+      const registro: RegistroSanitario = {
+        id, mascota_id: m.id, clase: 'archivos', titulo: archivo.name.slice(0, 255), fecha: fechaArchivo,
+        fecha_archivo: fechaArchivo, comentario: comentario || null, nombre_archivo: archivo.name.slice(0, 255),
+        tipo_mime: archivo.type, tamano_bytes: archivo.size, creado_por_id: u.id, autor: u.nombre, puede_editar: true,
+      };
+      await this.guardarArchivoLocal(clave, archivo);
+      d.historial.push(registro);
+      this.auditar(d, u, m.id, 'archivos_historial', id, 'crear', null, registro);
+      try { this.guardar(d); } catch (error) {
+        d.historial = d.historial.filter(r => r.id !== id || r.mascota_id !== m.id);
+        d.auditoria = d.auditoria.filter(a => a.entidad_id !== id || a.entidad_tipo !== 'archivos_historial');
+        await this.eliminarArchivoLocal(clave);
+        throw error;
+      }
+      return copiar(registro);
+    }
+    if (metodo === 'DELETE') {
+      const entrada = (datos instanceof FormData ? {} : datos ?? {}) as Entrada;
+      const registro = d.historial.find(r => r.id === Number(p[4]) && r.mascota_id === m.id && r.clase === 'archivos' && !r['eliminado_en']);
+      if (!registro) fallo('Registro no encontrado.', 404);
+      const motivo = requerido(entrada, 'motivo_correccion');
+      if (motivo.length > 1000) fallo('El motivo no puede superar 1000 caracteres.');
+      const anterior = copiar(registro);
+      registro['eliminado_en'] = ahora();
+      this.auditar(d, u, m.id, 'archivos_historial', registro.id, 'eliminar', anterior, registro, motivo);
+      this.guardar(d);
+      await this.eliminarArchivoLocal(`${m.id}:${registro.id}`);
+      return {};
+    }
+    return fallo('Operación no disponible para archivos.');
   }
 
   private validarMascota(e: Entrada, previa: MascotaApi): MascotaApi {
@@ -238,7 +337,7 @@ export class ServicioDemoLocal {
   }
 
   private escribirHistorial(d: DatosDemo, u: Usuario, m: MascotaApi, p: string[], metodo: string, e: Entrada): RegistroSanitario | object {
-    const metadatos: Record<string, [string, string]> = { consultas: ['fecha_consulta', 'motivo'], vacunas: ['fecha_administracion', 'nombre'], desparasitaciones: ['fecha_aplicacion', 'producto'], alergias: ['fecha_deteccion', 'alergeno'] };
+    const metadatos: Record<string, [string, string]> = { consultas: ['fecha_consulta', 'motivo'], vacunas: ['fecha_administracion', 'nombre'], desparasitaciones: ['fecha_aplicacion', 'producto'], alergias: ['fecha_deteccion', 'alergeno'], pesos: ['fecha_peso', 'peso_kg'], otros: ['fecha_otros', 'comentario'] };
     const meta = metadatos[p[3]]; if (!meta) fallo('Tipo de historial no válido.');
     const previo = p[4] ? d.historial.find(r => r.id === Number(p[4]) && r.mascota_id === m.id && r.clase === p[3] && !r['eliminado_en']) : undefined;
     if (p[4] && !previo) fallo('Registro no encontrado.', 404);
@@ -247,7 +346,13 @@ export class ServicioDemoLocal {
       requerido(e, 'motivo_correccion'); previo!['eliminado_en'] = ahora(); this.auditar(d, u, m.id, p[3], previo!.id, 'eliminar', anterior, previo, e['motivo_correccion']); return {};
     }
     if (metodo === 'PATCH') requerido(e, 'motivo_correccion');
-    const titulo = requerido(e, meta[1]); const f = e[meta[0]] ? fecha(e[meta[0]]) : null;
+    let titulo: string;
+    if (p[3] === 'pesos') {
+      const entradaPeso = texto(e['peso_kg']); const peso = Number(entradaPeso);
+      if (!/^\d+(\.\d{1,3})?$/.test(entradaPeso) || !Number.isFinite(peso) || peso < 0.001 || peso > 9999999.999) fallo('El peso debe ser mayor que cero y tener hasta tres decimales.');
+      titulo = `${peso} kg`;
+    } else titulo = requerido(e, meta[1]);
+    const f = e[meta[0]] ? fecha(e[meta[0]]) : null;
     if (p[3] !== 'alergias' && !f) fallo('La fecha es obligatoria.'); if (f && f > fechaZona(new Date(), m.zona_horaria)) fallo('Un registro realizado no puede tener fecha futura.');
     const proxima = e['proxima_dosis_fecha'] || e['proxima_aplicacion_fecha']; if (proxima && fecha(proxima) <= (f ?? '')) fallo('La próxima administración debe ser posterior.');
     if (p[5] === 'siguiente') { if (!['vacunas', 'desparasitaciones'].includes(p[3]) || previo!.prevision_atendida_en) fallo('Esta previsión ya está atendida o no admite administraciones.'); previo!.prevision_atendida_en = ahora(); }

@@ -1,6 +1,6 @@
 # Diccionario de la base de datos
 
-Fuente de verdad: [01_crear_esquema.sql](../database/sql/01_crear_esquema.sql). Este diccionario cubre sus **17 tablas y todas sus columnas**; revisión del 17 de noviembre de 2026. Se ha contrastado con el código, sin crear la base ni ejecutar el SQL. Los ejemplos son ilustrativos y ficticios, no un conjunto de inserciones ni recomendaciones de cuidados.
+Fuente de verdad: [01_crear_esquema.sql](../database/sql/01_crear_esquema.sql). Este diccionario cubre sus **20 tablas y todas sus columnas**; revisión del 28 de noviembre de 2026. Se ha contrastado con el código, sin crear la base ni ejecutar el SQL. Los ejemplos son ilustrativos y ficticios, no un conjunto de inserciones ni recomendaciones de cuidados.
 
 ## Instalación y actualización
 
@@ -11,8 +11,13 @@ Fuente de verdad: [01_crear_esquema.sql](../database/sql/01_crear_esquema.sql). 
 | [02_catalogo_especies.sql](../database/sql/02_catalogo_especies.sql) | Inserta solo ocho especies; ON CONFLICT por código no duplica las existentes. No crea cuentas ni mascotas. |
 | [crear_todo.psql](../database/sql/crear_todo.psql) | Lanzador psql: 00, conexión a gestion_mascotas, 01 y 02; detiene ante error. No usar --single-transaction. |
 | [03_roles_compartidos.sql](../database/sql/03_roles_compartidos.sql) | Actualización manual solo de instalaciones anteriores; el esquema 01 actual ya incorpora los cambios. |
+| [04_historial_peso.sql](../database/sql/04_historial_peso.sql) | Actualización manual de instalaciones anteriores para crear la tabla de registros de peso; no ejecutar si 01 ya creó la tabla. |
+| [05_historial_otros.sql](../database/sql/05_historial_otros.sql) | Actualización manual para añadir registros «Otros»; no ejecutar si 01 ya creó la tabla. |
+| [06_archivos_historial.sql](../database/sql/06_archivos_historial.sql) | Actualización manual para añadir adjuntos al historial; no ejecutar si 01 ya creó la tabla. |
 
 El parche 03 bloquea mascotas, colaboradores y códigos; convierte editor/visor en ayudante, sustituye checks de rol, cancela códigos antiguos pendientes, fija caducidad por defecto de 20 minutos, incorpora mascota_id/índice en auditoría si faltan, cancela transferencias pendientes y vacía recuperacion_hash. Revisar y respaldar antes de aplicarlo a una instalación anterior. No restaura mascotas históricas en papelera ni constituye un mecanismo general de migraciones.
+
+Los parches 04, 05 y 06 crean `pesos`, `otros` y `archivos_historial`, respectivamente, con sus restricciones, índices y triggers. Requieren las funciones `validar_fecha_sanitaria` y `actualizar_marca_temporal` ya creadas por el esquema inicial; no se ejecutan automáticamente.
 
 El proyecto es **database first**: no usar artisan migrate, migrate:fresh, db:wipe ni db:seed. Las sesiones y caché son de archivos; Sanctum SPA no necesita tabla de tokens personales. El modo local de prueba usa almacenamiento del navegador y no este esquema.
 
@@ -38,6 +43,9 @@ erDiagram
     mascotas ||--o{ vacunas : vacunas
     mascotas ||--o{ desparasitaciones : aplicaciones
     mascotas ||--o{ alergias : alergias
+    mascotas ||--o{ pesos : mediciones
+    mascotas ||--o{ otros : otros_registros
+    mascotas ||--o{ archivos_historial : adjuntos
     mascotas ||--o{ tratamientos : tratamientos
     tratamientos ||--|{ versiones_tratamiento : pautas
     versiones_tratamiento ||--o{ resoluciones_dosis : resoluciones
@@ -65,6 +73,9 @@ El diagrama resume relaciones del dominio. Autoría, creador, ejecutor, revocado
 - [vacunas](#vacunas) — Administraciones realizadas y previsiones opcionales; cada anterior admite una única siguiente.
 - [desparasitaciones](#desparasitaciones) — Aplicaciones realizadas, clasificación interna/externa/ambas y siguientes aplicaciones.
 - [alergias](#alergias) — Alergias registradas; impide duplicados activos por mascota y alérgeno normalizado.
+- [pesos](#pesos) — Historial de peso en kilogramos, fechado y con autoría.
+- [otros](#otros) — Registros con comentario de una fecha.
+- [archivos_historial](#archivos_historial) — Metadatos de informes e imágenes; el contenido está en almacenamiento privado.
 - [tratamientos](#tratamientos) — Cabecera estable del medicamento o cuidado; las pautas están versionadas aparte.
 - [versiones_tratamiento](#versiones_tratamiento) — Versiones inmutables en su contenido histórico; los cambios cierran vigencia y abren una nueva.
 - [resoluciones_dosis](#resoluciones_dosis) — Ocurrencias administradas u omitidas. Las dosis aún pendientes se calculan, no se insertan.
@@ -387,6 +398,84 @@ alergeno_normalizado text GENERATED ALWAYS AS (lower(regexp_replace(btrim(alerge
 CREATE UNIQUE INDEX alergia_activa_unica ON alergias(mascota_id, alergeno_normalizado) WHERE eliminado_en IS NULL;
 ```
 
+## pesos
+
+Mediciones de peso en kilogramos realizadas en una fecha local; se conservan para consultar su evolución y se eliminan lógicamente.
+
+| Columna | Tipo SQL | NULL | Default / generación | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `bigint` | No | IDENTITY | Identificador interno generado por PostgreSQL. | `42` |
+| `mascota_id` | `bigint` | No | Sin default | FK mascotas.id: mascota a la que pertenece el registro. | `42` |
+| `peso_kg` | `numeric(10,3)` | No | Sin default | Peso positivo expresado en kilogramos, hasta tres decimales. | `4.125` |
+| `fecha_peso` | `date` | No | Sin default | Día local en que se midió el peso; no futuro. | `2026-11-25` |
+| `creado_por_id` | `bigint` | No | Sin default | FK usuarios.id: autor de la creación. | `7` |
+| `actualizado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor de la última corrección explícita. | `NULL` |
+| `eliminado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor del borrado lógico. | `NULL` |
+| `creado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de creación. | `2026-11-25T08:00:00Z` |
+| `actualizado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de última actualización; trigger de marca temporal. | `2026-11-25T08:00:00Z` |
+| `eliminado_en` | `timestamptz` | Sí | Sin default | Marca de borrado lógico; NULL indica registro activo. | `NULL` |
+
+Restricciones e índices del SQL:
+
+```sql
+id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY
+peso_kg numeric(10,3) NOT NULL CHECK (peso_kg > 0)
+CREATE INDEX pesos_cronologia ON pesos(mascota_id, fecha_peso);
+```
+
+## otros
+
+Registros de historial sin una categoría más específica, con fecha local y comentario.
+
+| Columna | Tipo SQL | NULL | Default / generación | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `bigint` | No | IDENTITY | Identificador generado. | `42` |
+| `mascota_id` | `bigint` | No | Sin default | FK mascotas.id. | `42` |
+| `fecha_otros` | `date` | No | Sin default | Fecha local del registro; no futura. | `2026-11-25` |
+| `comentario` | `text` | No | Sin default | Descripción del registro. | `Control extraordinario` |
+| `creado_por_id` | `bigint` | No | Sin default | FK usuarios.id: autor de creación. | `7` |
+| `actualizado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor de corrección. | `NULL` |
+| `eliminado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor de borrado lógico. | `NULL` |
+| `creado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de creación. | `2026-11-25T08:00:00Z` |
+| `actualizado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de última actualización. | `2026-11-25T08:00:00Z` |
+| `eliminado_en` | `timestamptz` | Sí | Sin default | Borrado lógico; NULL indica registro activo. | `NULL` |
+
+Restricciones e índices:
+
+```sql
+comentario text NOT NULL CHECK (length(btrim(comentario)) > 0)
+CREATE INDEX otros_cronologia ON otros(mascota_id, fecha_otros);
+```
+
+## archivos_historial
+
+Metadatos de los archivos adjuntos al historial. El contenido se guarda fuera de PostgreSQL, en el disco privado de Laravel; `ruta_archivo` nunca se devuelve a clientes.
+
+| Columna | Tipo SQL | NULL | Default / generación | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `bigint` | No | IDENTITY | Identificador generado. | `42` |
+| `mascota_id` | `bigint` | No | Sin default | FK mascotas.id. | `42` |
+| `fecha_archivo` | `date` | No | Sin default | Fecha local asociada; no futura. | `2026-11-25` |
+| `comentario` | `text` | Sí | Sin default | Comentario opcional. | `Informe de revisión` |
+| `nombre_archivo` | `varchar(255)` | No | Sin default | Nombre original mostrado en el historial. | `informe.pdf` |
+| `tipo_mime` | `varchar(100)` | No | Sin default | MIME validado: JPEG, PNG, WebP o PDF. | `application/pdf` |
+| `tamano_bytes` | `bigint` | No | Sin default | Tamaño positivo, máximo 10 MiB. | `204800` |
+| `ruta_archivo` | `text` | No | Sin default | Ruta interna del almacenamiento privado. | `[ruta privada]` |
+| `creado_por_id` | `bigint` | No | Sin default | FK usuarios.id: autor de la subida. | `7` |
+| `actualizado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor de corrección. | `NULL` |
+| `eliminado_por_id` | `bigint` | Sí | Sin default | FK usuarios.id: autor de borrado lógico. | `NULL` |
+| `creado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de subida. | `2026-11-25T08:00:00Z` |
+| `actualizado_en` | `timestamptz` | No | CURRENT_TIMESTAMP | Instante de última actualización. | `2026-11-25T08:00:00Z` |
+| `eliminado_en` | `timestamptz` | Sí | Sin default | Borrado lógico; NULL indica archivo activo. | `NULL` |
+
+Restricciones e índices:
+
+```sql
+tipo_mime varchar(100) NOT NULL CHECK (tipo_mime IN ('image/jpeg','image/png','image/webp','application/pdf'))
+tamano_bytes bigint NOT NULL CHECK (tamano_bytes > 0 AND tamano_bytes <= 10485760)
+CREATE INDEX archivos_historial_cronologia ON archivos_historial(mascota_id, fecha_archivo);
+```
+
 ## tratamientos
 
 Cabecera estable del medicamento o cuidado; las pautas están versionadas aparte.
@@ -618,10 +707,13 @@ correo varchar(254) PRIMARY KEY REFERENCES usuarios(correo)
 | validar_fecha_sanitaria / fecha_vacuna_valida | vacunas | fecha_administracion no futura. |
 | validar_fecha_sanitaria / fecha_desparasitacion_valida | desparasitaciones | fecha_aplicacion no futura. |
 | validar_fecha_sanitaria / fecha_alergia_valida | alergias | fecha_deteccion no futura si se conoce. |
+| validar_fecha_sanitaria / fecha_peso_valida | pesos | fecha_peso no futura en zona de mascota. |
 | horarios_validos | CHECK de versiones_tratamiento | Array JSON de 1–24 horas HH:mm, válidas y sin repetición. |
 | validar_cantidad_tratamiento / cantidad_tratamiento_valida | versiones_tratamiento | Medicamentos requieren cantidad; el CHECK de unidad exige unidad si hay cantidad. |
 | validar_instante_real / instante_real_valido | resoluciones_dosis | fecha_hora_real no posterior al instante actual. |
-| actualizar_marca_temporal / actualizar_marca | usuarios, mascotas, consultas_veterinarias, vacunas, desparasitaciones, alergias, tratamientos, resoluciones_dosis, citas, tareas | Reescribe actualizado_en en cada UPDATE. |
+| validar_fecha_sanitaria / fecha_otros_valida | otros | fecha_otros no futura en zona de mascota. |
+| validar_fecha_sanitaria / fecha_archivo_historial_valida | archivos_historial | fecha_archivo no futura en zona de mascota. |
+| actualizar_marca_temporal / actualizar_marca | usuarios, mascotas, consultas_veterinarias, vacunas, desparasitaciones, alergias, pesos, otros, archivos_historial, tratamientos, resoluciones_dosis, citas, tareas | Reescribe actualizado_en en cada UPDATE. |
 
 ## Reglas entre tablas y límites
 
@@ -636,4 +728,4 @@ correo varchar(254) PRIMARY KEY REFERENCES usuarios(correo)
 
 ## Comprobación y evolución
 
-Diccionario contrastado con 17 tablas y 213 columnas del SQL. Para un cambio: editar un script SQL de actualización separado, revisar API/modelos/validadores, actualizar este diccionario y añadir pruebas de restricciones pertinentes. No ejecutar 01 sobre una base ya creada. Las pruebas de integración opt-in y sus requisitos están en [MAPA_BACKEND.md](MAPA_BACKEND.md). La validación real de PostgreSQL y concurrencia queda pendiente hasta usar una base dedicada de pruebas.
+Diccionario contrastado con 20 tablas del SQL. Para un cambio: editar un script SQL de actualización separado, revisar API/modelos/validadores, actualizar este diccionario y añadir pruebas de restricciones pertinentes. No ejecutar 01 sobre una base ya creada. Las pruebas de integración opt-in y sus requisitos están en [MAPA_BACKEND.md](MAPA_BACKEND.md). La validación real de PostgreSQL y concurrencia queda pendiente hasta usar una base dedicada de pruebas.

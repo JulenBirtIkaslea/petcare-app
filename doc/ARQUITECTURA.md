@@ -82,7 +82,7 @@ Eloquent utiliza tablas y marcas temporales castellanas. El diseño es **databas
 - Los tratamientos mantienen versiones; las dosis se calculan a partir de la pauta, y sus resoluciones se guardan separadamente.
 - Diferenciar fechas sin hora de instantes UTC. Las vistas convierten los instantes para mostrarlos y mantienen la fecha civil de vacunas y nacimientos.
 - Los códigos son de un uso y caducan. La demo reproduce el flujo solo entre cuentas almacenadas en el mismo navegador.
-- Las fotos de producción se sirven mediante la API autorizada. Las fotos de demo permanecen en el almacenamiento local.
+- Las fotos y adjuntos de producción se sirven mediante la API autorizada desde el disco privado. La demo conserva los adjuntos en IndexedDB local y no es un sistema de almacenamiento seguro ni sincronizado.
 
 ## Límites
 

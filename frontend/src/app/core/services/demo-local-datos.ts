@@ -33,9 +33,10 @@ export function crearDatosDemo(): DatosDemo {
   return { version: 1, siguienteId: 100, cuentas: [{ usuario: { id: 1, nombre: 'Usuario de prueba', correo: 'prueba', zona_horaria: 'Europe/Madrid' }, sal: '', hash: '' }],
     mascotas: [luna, milo], colaboradores: [], codigos: [], resoluciones: [], auditoria: [],
     historial: [
-      { id: 3, mascota_id: 1, clase: 'consultas', titulo: 'Revisión anual de ejemplo', fecha: dia(-14), fecha_consulta: dia(-14), motivo: 'Revisión anual de ejemplo', diagnostico: 'Registro ficticio para explorar la ficha.', creado_por_id: 1, autor: 'Usuario de prueba', puede_editar: true },
+      { id: 3, mascota_id: 1, clase: 'consultas', titulo: 'Revisión anual de ejemplo', fecha: dia(-14), fecha_consulta: dia(-14), motivo: 'Revisión anual de ejemplo', creado_por_id: 1, autor: 'Usuario de prueba', puede_editar: true },
       { id: 4, mascota_id: 1, clase: 'vacunas', titulo: 'Vacuna de ejemplo', nombre: 'Vacuna de ejemplo', fecha: dia(-180), fecha_administracion: dia(-180), proxima_dosis_fecha: dia(5), creado_por_id: 1, autor: 'Usuario de prueba', puede_editar: true },
       { id: 5, mascota_id: 2, clase: 'alergias', titulo: 'Sensibilidad de ejemplo', alergeno: 'Sensibilidad de ejemplo', gravedad: 'leve', fecha: dia(-30), fecha_deteccion: dia(-30), observaciones: 'Registro ficticio.', creado_por_id: 1, autor: 'Usuario de prueba', puede_editar: true },
+      { id: 11, mascota_id: 1, clase: 'otros', titulo: 'Control extraordinario', fecha: dia(-7), fecha_otros: dia(-7), comentario: 'Registro de ejemplo sin categoría específica.', creado_por_id: 1, autor: 'Usuario de prueba', puede_editar: true },
     ], tratamientos: [{ id: 9, mascota_id: 1, nombre: 'Cepillado de Luna', tipo: 'cuidado', estado: 'en_curso', creado_por_id: 1, version_actual: version, versiones: [version] }],
     agenda: [
       { id: 6, mascota_id: 1, tipo: 'tareas', titulo: 'Paseo de la tarde', estado: 'pendiente', fecha_hora_programada: hora(0, '18:00'), descripcion: 'Paseo tranquilo y agua al volver.', responsable_id: 1 },

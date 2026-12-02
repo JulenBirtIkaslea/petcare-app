@@ -32,6 +32,7 @@ Route::middleware(['web', ExigirBaseDeDatos::class, 'throttle:180,1'])->group(fu
         Route::delete('/mascotas/{mascota}/codigos/{codigo}', [ControladorColaboraciones::class, 'cancelar']);
         Route::delete('/mascotas/{mascota}/colaboradores/{usuario}', [ControladorColaboraciones::class, 'revocar']);
         Route::get('/mascotas/{mascota}/historial', [ControladorHistorial::class, 'index']);
+        Route::get('/mascotas/{mascota}/historial/archivos/{registro}/contenido', [ControladorHistorial::class, 'contenidoArchivo']);
         Route::post('/mascotas/{mascota}/historial/{tipo}', [ControladorHistorial::class, 'crear']);
         Route::patch('/mascotas/{mascota}/historial/{tipo}/{registro}', [ControladorHistorial::class, 'actualizar']);
         Route::delete('/mascotas/{mascota}/historial/{tipo}/{registro}', [ControladorHistorial::class, 'eliminar']);

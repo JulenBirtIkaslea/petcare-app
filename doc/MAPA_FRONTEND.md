@@ -11,7 +11,7 @@ Raíz: `frontend/`. Entrada: `src/main.ts` → `app.config.ts` → `app.ts` → 
 | `/mascotas` | `features/pets/lista-mascotas.component.ts` | Listado, búsqueda por nombre/especie y accesos a alta/códigos |
 | `/mascotas/nueva` | `features/pets/formulario-mascota.component.ts` | Alta con validación de campos |
 | `/mascotas/:id` | `features/pets/detalle-mascota.component.ts` | Ficha, edición, foto, eliminación y auditoría |
-| `/historial` | `features/veterinary-history/historial.component.ts` | Consulta, vacuna, desparasitación, alergia y próxima actuación |
+| `/historial` | `features/veterinary-history/historial.component.ts` | Consultas, vacunas, desparasitaciones, alergias, pesos, otros registros y archivos privados |
 | `/tratamientos` | `features/treatments/tratamientos.component.ts` | Pautas/versiones, dosis, resolución/corrección y cierre |
 | `/calendario` | `features/calendar/calendario.component.ts` | Agenda/mes, filtros, citas/tareas, resolución y exportación CSV |
 | `/colaboradores` | `features/collaboration/colaboradores.component.ts` | Códigos, aceptación, propietarios/ayudantes y revocación |

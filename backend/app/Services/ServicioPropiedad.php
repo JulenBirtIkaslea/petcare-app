@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class ServicioPropiedad
 {
     /** Se llama dentro del bloqueo de la mascota. propietario_id es solo el anclaje interno. */
-    public function abandonar(Mascota $mascota, Usuario $usuario): ?string
+    public function abandonar(Mascota $mascota, Usuario $usuario): array
     {
         $otros = DB::table('colaboradores_mascota')->where('mascota_id', $mascota->id)
             ->where('permiso', 'propietario')->whereNull('revocado_en')->where('usuario_id', '!=', $usuario->id);
@@ -28,19 +28,20 @@ class ServicioPropiedad
                     ->whereNull('revocado_en')->update(['revocado_en' => now(), 'revocado_por_id' => $usuario->id]);
             }
             DB::table('tareas')->where('mascota_id', $mascota->id)->where('responsable_id', $usuario->id)->update(['responsable_id' => null]);
-            return null;
+            return ['fotografia' => null, 'archivos' => []];
         }
 
         // Último propietario: eliminación definitiva, incluidos registros ya archivados.
         $tratamientos = DB::table('tratamientos')->where('mascota_id', $mascota->id)->pluck('id');
         DB::table('resoluciones_dosis')->whereIn('tratamiento_id', $tratamientos)->delete();
         DB::table('versiones_tratamiento')->whereIn('tratamiento_id', $tratamientos)->delete();
+        $archivos = DB::table('archivos_historial')->where('mascota_id', $mascota->id)->pluck('ruta_archivo')->all();
         foreach (['citas', 'tareas', 'tratamientos', 'vacunas', 'desparasitaciones', 'consultas_veterinarias',
-            'alergias', 'codigos_colaboracion', 'transferencias_propiedad', 'colaboradores_mascota', 'auditoria_cambios'] as $tabla) {
+            'alergias', 'pesos', 'otros', 'archivos_historial', 'codigos_colaboracion', 'transferencias_propiedad', 'colaboradores_mascota', 'auditoria_cambios'] as $tabla) {
             DB::table($tabla)->where('mascota_id', $mascota->id)->delete();
         }
         $foto = $mascota->foto_ruta;
         $mascota->forceDelete();
-        return $foto;
+        return ['fotografia' => $foto, 'archivos' => $archivos];
     }
 }

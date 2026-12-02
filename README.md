@@ -61,6 +61,8 @@ En pgAdmin se ejecuta el primer archivo conectado a `postgres`, fuera de una tra
 
 **Si ya tenías el esquema anterior:** hacer una copia de seguridad y ejecutar manualmente [`03_roles_compartidos.sql`](database/sql/03_roles_compartidos.sql), no volver a ejecutar `01`. Convierte editores/visores en ayudantes de solo lectura, invalida los códigos antiguos y prepara la auditoría por mascota. No se ha ejecutado este script automáticamente. Las bases nuevas ya incluyen los cambios en `01`.
 
+Para instalaciones anteriores, aplicar manualmente [`04_historial_peso.sql`](database/sql/04_historial_peso.sql), [`05_historial_otros.sql`](database/sql/05_historial_otros.sql) y [`06_archivos_historial.sql`](database/sql/06_archivos_historial.sql), en ese orden y después del parche 03. No ejecutarlos en bases creadas con el esquema 01 actualizado; esos cambios no se aplican automáticamente.
+
 Después, configurar las credenciales de un usuario propio de aplicación, habilitar `pdo_pgsql` en PHP y poner `PETCARE_BD_HABILITADA=true` en `backend/.env`. Ejecutar `php artisan config:clear`. El PHP de XAMPP detectado tiene el controlador PostgreSQL disponible como DLL pero deshabilitado en su `php.ini`; no se ha modificado esa configuración global.
 
 No ejecutar `artisan migrate`, `migrate:fresh`, `db:wipe` ni `db:seed`. No hay scripts de instalación que creen SQLite o ejecuten migraciones.
