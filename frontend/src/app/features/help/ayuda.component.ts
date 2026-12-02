@@ -24,7 +24,7 @@ export class AyudaComponent {
   readonly app = inject(ServicioAplicacion);
   readonly pasos = [
     { ruta: '/mascotas', titulo: '1. Crea la ficha de tu mascota', texto: 'Añade su nombre, especie, foto y datos básicos. Puedes completar la ficha más adelante.' },
-    { ruta: '/historial', titulo: '2. Organiza su historial', texto: 'Registra consultas, vacunas, desparasitaciones y alergias. Las próximas dosis aparecen en el calendario.' },
+    { ruta: '/historial', titulo: '2. Organiza su historial', texto: 'Registra consultas, vacunas, desparasitaciones, alergias y pesos. Las próximas dosis aparecen en el calendario.' },
     { ruta: '/tratamientos', titulo: '3. Anota sus tratamientos', texto: 'Define la pauta y registra cada dosis como administrada u omitida. Los cambios de pauta conservan las versiones anteriores.' },
     { ruta: '/calendario', titulo: '4. Planifica citas y tareas', texto: 'Consulta la agenda o el mes, filtra por mascota y registra los cuidados realizados. Puedes exportar los eventos visibles.' },
     { ruta: '/colaboradores', titulo: '5. Comparte los cuidados', texto: 'Genera un código para otro propietario con acceso completo o para un ayudante de solo lectura.' },

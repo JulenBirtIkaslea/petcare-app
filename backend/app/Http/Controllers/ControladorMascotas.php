@@ -59,11 +59,14 @@ class ControladorMascotas extends Controller
     public function destroy(Request $r, int $mascota)
     {
         $r->validate(['contrasena_actual' => 'required|string']);
-        $foto = $this->acceso->modificar($r->user(), $mascota, 'propietario', function ($m) use ($r) {
+        $archivos = $this->acceso->modificar($r->user(), $mascota, 'propietario', function ($m) use ($r) {
             ConfirmarContrasena::comprobar(\App\Models\Usuario::findOrFail($r->user()->id), $r->input('contrasena_actual'));
             return app(ServicioPropiedad::class)->abandonar($m, $r->user());
         });
-        if ($foto) Storage::disk('local')->delete($foto);
+        $rutas = array_values(array_filter([$archivos['fotografia'], ...$archivos['archivos']]));
+        if ($rutas && !Storage::disk('local')->delete($rutas)) {
+            throw new \RuntimeException('La mascota se eliminó, pero no se pudieron retirar todos sus archivos privados.');
+        }
         return response()->noContent();
     }
 

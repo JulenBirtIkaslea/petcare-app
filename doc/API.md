@@ -66,22 +66,28 @@ Al eliminar: con otros propietarios conserva mascota/historial y retira al solic
 
 ## Historial veterinario
 
-`{tipo}` es `consultas`, `vacunas`, `desparasitaciones` o `alergias`.
+`{tipo}` es `consultas`, `vacunas`, `desparasitaciones`, `alergias`, `pesos`, `otros` o `archivos`.
 
 | Método | Ruta | Acceso | Entrada y resultado |
 | --- | --- | --- | --- |
 | GET | `/mascotas/{mascota}/historial?tipo=vacunas` | Lectura | Filtro opcional; lista cronológica descendente con `clase`, `fecha`, `titulo`, `autor`, `puede_editar` |
 | POST | `/mascotas/{mascota}/historial/{tipo}` | Propietario | Datos sanitarios; 201 registro |
+| GET | `/mascotas/{mascota}/historial/archivos/{registro}/contenido` | Lectura | Sirve de forma privada el archivo asociado al registro |
 | PATCH | `/mascotas/{mascota}/historial/{tipo}/{registro}` | Propietario | Cambios + `motivo_correccion`; revalida registro combinado y audita |
 | DELETE | `/mascotas/{mascota}/historial/{tipo}/{registro}` | Propietario | `motivo_correccion`; borrado lógico con autor; 204 |
 | POST | `/mascotas/{mascota}/historial/{tipo}/{registro}/siguiente` | Propietario | Sólo vacunas/desparasitaciones: nueva administración y enlace a la anterior; 201 |
 
 | Tipo | Requeridos | Opcionales |
 | --- | --- | --- |
-| consultas | `motivo`, `fecha_consulta` | `clinica_veterinario`, `diagnostico`, `recomendaciones`, `observaciones` |
+| consultas | `motivo`, `fecha_consulta` | `clinica_veterinario`, `observaciones` |
 | vacunas | `nombre`, `fecha_administracion` | `proxima_dosis_fecha`, `clinica_veterinario`, `numero_lote`, `observaciones` |
 | desparasitaciones | `producto`, `fecha_aplicacion`, `tipo` (`interna`, `externa`, `ambas`) | `proxima_aplicacion_fecha`, `observaciones` |
 | alergias | `alergeno` | `fecha_deteccion`, `tipo`, `sintomas`, `gravedad` (`leve`, `moderada`, `grave`), `observaciones` |
+| pesos | `peso_kg` (positivo, hasta tres decimales), `fecha_peso` | — |
+| otros | `fecha_otros`, `comentario` | — |
+| archivos | `archivo` (JPG/PNG/WebP/PDF, hasta 10 MB), `fecha_archivo` | `comentario` |
+
+La creación de `archivos` usa `multipart/form-data`. Los ficheros se guardan en el disco privado, nunca en una ruta pública; el listado no expone la ruta interna. En API, configurar PHP con `upload_max_filesize=10M` y `post_max_size` superior a 10 MB. Para instalaciones existentes, aplicar manualmente `05_historial_otros.sql` y `06_archivos_historial.sql` después de la actualización 04. No ejecutar estos parches en bases nuevas que ya incluyan el esquema actualizado.
 
 ```json
 {"nombre":"Vacuna de ejemplo","fecha_administracion":"2026-10-01","proxima_dosis_fecha":"2027-10-01","observaciones":"Registro ficticio para probar el formulario."}

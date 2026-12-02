@@ -12,10 +12,27 @@ export class ServicioApi {
   private readonly demo = environment.demo ? inject(ServicioDemoLocal) : null;
   private readonly opciones = { withCredentials: true, headers: new HttpHeaders({ Accept: 'application/json' }) };
   private csrf: Promise<unknown> | null = null;
+  private readonly urlsArchivos = new Map<string, string>();
 
   get<T>(ruta: string): Promise<T> {
     if (this.demo) return this.demo.get<T>(ruta);
     return firstValueFrom(this.http.get<T>('/api/' + ruta, this.opciones));
+  }
+  async urlArchivo(ruta: string): Promise<string> {
+    if (!this.demo) return '/api/' + ruta;
+    const url = this.urlsArchivos.get(ruta);
+    if (url) return url;
+    const nueva = await this.demo.urlArchivo(ruta);
+    this.urlsArchivos.set(ruta, nueva);
+    return nueva;
+  }
+  enlaceArchivo(ruta: string): string | null {
+    return this.demo ? this.urlsArchivos.get(ruta) ?? null : '/api/' + ruta;
+  }
+  olvidarArchivo(ruta: string): void {
+    const url = this.urlsArchivos.get(ruta);
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    this.urlsArchivos.delete(ruta);
   }
   async enviar<T>(metodo: 'POST' | 'PATCH' | 'DELETE', ruta: string, datos: unknown = {}): Promise<T> {
     if (this.demo) return this.demo.enviar<T>(metodo, ruta, datos);

@@ -47,7 +47,7 @@ Las escrituras sobre una mascota pasan por `ServicioAcceso::modificar`: abre tra
 | `ControladorSesion` | Registro, inicio/cierre, perfil, contraseña y eliminación de cuenta | `Usuario`, Auth, Hash, transacciones |
 | `ControladorMascotas` | Listado/ficha/alta/edición, salir o eliminar, fotografía privada, auditoría paginada | `ValidarMascota`, `ServicioAcceso`, `ServicioPropiedad`, `ConfirmarContrasena` |
 | `ControladorColaboraciones` | Consultar/aceptar códigos, generar/cancelar invitaciones, listar/revocar ayudantes | `ServicioAcceso`, `ServicioCodigos`, `ConfirmarContrasena` |
-| `ControladorHistorial` | Consultas, vacunas, desparasitaciones, alergias y siguientes administraciones | `ServicioHistorial`, `ServicioAcceso` |
+| `ControladorHistorial` | Consultas, vacunas, desparasitaciones, alergias, pesos, otros registros, archivos privados y siguientes administraciones | `ServicioHistorial`, `ServicioAcceso`, almacenamiento local privado |
 | `ControladorTratamientos` | Pautas versionadas, finalización/cancelación, dosis calculadas, resoluciones y correcciones | `ServicioTratamientos`, `GeneradorDosis`, `ServicioAcceso` |
 | `ControladorAgenda` | Crear/editar/eliminar/resolver citas y tareas | `ServicioAcceso`, Carbon, Query Builder |
 | `ControladorCalendario` | Unificar citas, tareas, previsiones sanitarias y dosis por intervalo | `ServicioTratamientos`, `ServicioAcceso` |
@@ -59,7 +59,7 @@ Las escrituras sobre una mascota pasan por `ServicioAcceso::modificar`: abre tra
 | `ServicioCodigos` | Aleatoriedad, normalización y SHA-256 de invitaciones de 16 caracteres; formato visible de cuatro grupos |
 | `ConfirmarContrasena` | Confirmación de la contraseña actual para acciones sensibles |
 | `ValidarMascota` | Especie habilitada, nacimiento parcial y real, zona horaria, datos descriptivos |
-| `ServicioHistorial` | Mapeo de cuatro tipos sanitarios, validaciones temporales y listado unificado con autor |
+| `ServicioHistorial` | Mapeo de los tipos de historial, validaciones temporales y listado unificado con autor |
 | `ServicioTratamientos` | Validación de pautas, serialización JSON, versiones, ventana de hasta 93 días y unión con dosis resueltas |
 | `GeneradorDosis` | Cálculo puro de ocurrencias: intervalos transcurridos o horarios locales; claves estables por versión e instante |
 

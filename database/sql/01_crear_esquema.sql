@@ -193,6 +193,46 @@ CREATE INDEX consultas_cronologia ON consultas_veterinarias(mascota_id, fecha_co
 CREATE INDEX vacunas_cronologia ON vacunas(mascota_id, fecha_administracion);
 CREATE INDEX desparasitaciones_cronologia ON desparasitaciones(mascota_id, fecha_aplicacion);
 
+CREATE TABLE pesos (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    mascota_id bigint NOT NULL REFERENCES mascotas(id),
+    peso_kg numeric(10,3) NOT NULL CHECK (peso_kg > 0),
+    fecha_peso date NOT NULL,
+    creado_por_id bigint NOT NULL REFERENCES usuarios(id),
+    actualizado_por_id bigint REFERENCES usuarios(id), eliminado_por_id bigint REFERENCES usuarios(id),
+    creado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, eliminado_en timestamptz
+);
+CREATE INDEX pesos_cronologia ON pesos(mascota_id, fecha_peso);
+
+CREATE TABLE otros (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    mascota_id bigint NOT NULL REFERENCES mascotas(id),
+    fecha_otros date NOT NULL,
+    comentario text NOT NULL CHECK (length(btrim(comentario)) > 0),
+    creado_por_id bigint NOT NULL REFERENCES usuarios(id),
+    actualizado_por_id bigint REFERENCES usuarios(id), eliminado_por_id bigint REFERENCES usuarios(id),
+    creado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, eliminado_en timestamptz
+);
+CREATE INDEX otros_cronologia ON otros(mascota_id, fecha_otros);
+
+CREATE TABLE archivos_historial (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    mascota_id bigint NOT NULL REFERENCES mascotas(id),
+    fecha_archivo date NOT NULL,
+    comentario text,
+    nombre_archivo varchar(255) NOT NULL,
+    tipo_mime varchar(100) NOT NULL CHECK (tipo_mime IN ('image/jpeg','image/png','image/webp','application/pdf')),
+    tamano_bytes bigint NOT NULL CHECK (tamano_bytes > 0 AND tamano_bytes <= 10485760),
+    ruta_archivo text NOT NULL,
+    creado_por_id bigint NOT NULL REFERENCES usuarios(id),
+    actualizado_por_id bigint REFERENCES usuarios(id), eliminado_por_id bigint REFERENCES usuarios(id),
+    creado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, eliminado_en timestamptz
+);
+CREATE INDEX archivos_historial_cronologia ON archivos_historial(mascota_id, fecha_archivo);
+
 -- Las fechas realizadas se comparan con el día local de la mascota en cada escritura.
 CREATE FUNCTION validar_fecha_sanitaria() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE fecha date; zona text;
@@ -209,6 +249,9 @@ CREATE TRIGGER fecha_consulta_valida BEFORE INSERT OR UPDATE ON consultas_veteri
 CREATE TRIGGER fecha_vacuna_valida BEFORE INSERT OR UPDATE ON vacunas FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_administracion');
 CREATE TRIGGER fecha_desparasitacion_valida BEFORE INSERT OR UPDATE ON desparasitaciones FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_aplicacion');
 CREATE TRIGGER fecha_alergia_valida BEFORE INSERT OR UPDATE ON alergias FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_deteccion');
+CREATE TRIGGER fecha_peso_valida BEFORE INSERT OR UPDATE ON pesos FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_peso');
+CREATE TRIGGER fecha_otros_valida BEFORE INSERT OR UPDATE ON otros FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_otros');
+CREATE TRIGGER fecha_archivo_historial_valida BEFORE INSERT OR UPDATE ON archivos_historial FOR EACH ROW EXECUTE FUNCTION validar_fecha_sanitaria('fecha_archivo');
 
 CREATE TABLE tratamientos (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -356,7 +399,7 @@ $$;
 DO $$
 DECLARE tabla text;
 BEGIN
-    FOREACH tabla IN ARRAY ARRAY['usuarios','mascotas','consultas_veterinarias','vacunas','desparasitaciones','alergias','tratamientos','resoluciones_dosis','citas','tareas'] LOOP
+    FOREACH tabla IN ARRAY ARRAY['usuarios','mascotas','consultas_veterinarias','vacunas','desparasitaciones','alergias','pesos','otros','archivos_historial','tratamientos','resoluciones_dosis','citas','tareas'] LOOP
         EXECUTE format('CREATE TRIGGER actualizar_marca BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION actualizar_marca_temporal()', tabla);
     END LOOP;
 END;

@@ -34,7 +34,7 @@ Consultar `/api/estado` para diagnosticar si la BD está habilitada. Configurar 
 
 ## PostgreSQL
 
-Consultar el [README principal](../README.md) y [diccionario](BASE_DE_DATOS.md). En una instalación nueva, `crear_todo.psql` ejecuta creación, esquema y catálogo; es una operación explícita, no un requisito de la demo. El parche `03_roles_compartidos.sql` se reserva a esquemas antiguos. Configurar `pdo_pgsql`, usuario de aplicación y credenciales locales; limpiar configuración Laravel después de cambios.
+Consultar el [README principal](../README.md) y [diccionario](BASE_DE_DATOS.md). En una instalación nueva, `crear_todo.psql` ejecuta creación, esquema y catálogo; es una operación explícita, no un requisito de la demo. Los parches `03_roles_compartidos.sql` y `04_historial_peso.sql` se reservan a esquemas antiguos y requieren revisión/copia de seguridad antes de su ejecución. Configurar `pdo_pgsql`, usuario de aplicación y credenciales locales; limpiar configuración Laravel después de cambios.
 
 ## Compilación y pruebas
 
