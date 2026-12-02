@@ -9,6 +9,7 @@ export const routes: Routes = [{path:'',component:EstructuraComponent,children:[
     {path:'mascotas',title:'Mis mascotas · PetCare',loadComponent:()=>import('./features/pets/lista-mascotas.component').then(m=>m.ListaMascotasComponent)},
     {path:'mascotas/nueva',title:'Añadir mascota · PetCare',loadComponent:()=>import('./features/pets/formulario-mascota.component').then(m=>m.FormularioMascotaComponent)},
     {path:'mascotas/:id',title:'Ficha de mascota · PetCare',loadComponent:()=>import('./features/pets/detalle-mascota.component').then(m=>m.DetalleMascotaComponent)},
+    {path:'emergencia',title:'Emergencia veterinaria · PetCare',loadComponent:()=>import('./features/emergency/emergencia.component').then(m=>m.EmergenciaComponent)},
     {path:'historial',title:'Historial · PetCare',loadComponent:()=>import('./features/veterinary-history/historial.component').then(m=>m.HistorialComponent)},
     {path:'tratamientos',title:'Tratamientos · PetCare',loadComponent:()=>import('./features/treatments/tratamientos.component').then(m=>m.TratamientosComponent)},
     {path:'calendario',title:'Calendario · PetCare',loadComponent:()=>import('./features/calendar/calendario.component').then(m=>m.CalendarioComponent)},

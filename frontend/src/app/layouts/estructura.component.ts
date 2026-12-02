@@ -14,6 +14,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       <a class="marca" routerLink="/inicio"
         ><span class="simbolo">✣</span> PetCare<span class="punto">.</span></a
       >
+      @if (app.usuario()) {
+        <a class="boton acceso-emergencia" routerLink="/emergencia" (click)="cerrarMenu()" routerLinkActive="seleccionado" ariaCurrentWhenActive="page">
+          <span aria-hidden="true">✚</span> {{ 'Emergencia veterinaria' | traducir }}
+        </a>
+      }
       <button #botonMenu type="button" class="boton menu-movil" aria-controls="navegacion-principal" [attr.aria-expanded]="menuAbierto()" (click)="menuAbierto.set(!menuAbierto())">{{ (menuAbierto()?'Cerrar menú':'Menú') | traducir }} <span aria-hidden="true">{{ menuAbierto()?'×':'☰' }}</span></button>
       <p class="etiqueta-nav">{{ 'ESPACIO DE CUIDADOS' | traducir }}</p>
       <nav id="navegacion-principal" [attr.aria-label]="'Navegación principal' | traducir">

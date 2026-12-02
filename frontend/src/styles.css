@@ -1120,6 +1120,9 @@ textarea:focus-visible, summary:focus-visible, main:focus-visible { outline: 3px
 .cargando::before { content: ''; width: 16px; height: 16px; border: 2px solid #cddbcf; border-top-color: var(--verde); border-radius: 50%; animation: cargando-giro .8s linear infinite; }
 @keyframes cargando-giro { to { transform: rotate(360deg); } }
 .menu-movil { display: none; }
+.boton.acceso-emergencia { gap: 8px; min-height: 44px; color: #842d25; background: #fff1ed; border-color: #dfb4aa; font-weight: 700; }
+.boton.acceso-emergencia:hover, .boton.acceso-emergencia.seleccionado { background: #fae1da; border-color: #b97669; }
+.barra .acceso-emergencia { display: flex; margin-bottom: 12px; }
 @media (max-width: 760px) {
   input, select, textarea { font-size: 16px; min-height: 44px; }
   .selector-idioma select { font-size: 16px; min-height: 44px; }

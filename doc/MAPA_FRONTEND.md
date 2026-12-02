@@ -11,6 +11,7 @@ Raíz: `frontend/`. Entrada: `src/main.ts` → `app.config.ts` → `app.ts` → 
 | `/mascotas` | `features/pets/lista-mascotas.component.ts` | Listado, búsqueda por nombre/especie y accesos a alta/códigos |
 | `/mascotas/nueva` | `features/pets/formulario-mascota.component.ts` | Alta con validación de campos |
 | `/mascotas/:id` | `features/pets/detalle-mascota.component.ts` | Ficha, edición, foto, eliminación y auditoría |
+| `/emergencia` | `features/emergency/emergencia.component.ts` | Resumen sanitario de solo lectura: identificación, alergias, tratamientos en curso y última consulta y vacuna registradas |
 | `/historial` | `features/veterinary-history/historial.component.ts` | Consulta, vacuna, desparasitación, alergia y próxima actuación |
 | `/tratamientos` | `features/treatments/tratamientos.component.ts` | Pautas/versiones, dosis, resolución/corrección y cierre |
 | `/calendario` | `features/calendar/calendario.component.ts` | Agenda/mes, filtros, citas/tareas, resolución y exportación CSV |
@@ -22,6 +23,8 @@ Raíz: `frontend/`. Entrada: `src/main.ts` → `app.config.ts` → `app.ts` → 
 La ruta raíz redirige a `/inicio`; las rutas privadas comparten `canActivateChild: [sesionGuard]`. `EstructuraComponent` contiene menú, idioma, perfil y cierre de sesión. `features/pets/papelera.component.ts` es un archivo histórico sin ruta activa; no anunciar una papelera basándose en su existencia.
 
 En móvil (hasta 760 px), el botón Menú despliega la navegación en dos columnas. Expone `aria-expanded`/`aria-controls`, se cierra al elegir un enlace y con Escape devuelve el foco al botón. En escritorio permanece la barra lateral. La búsqueda de mascotas distingue lista vacía de ausencia de coincidencias y permite limpiar el filtro.
+
+El acceso a Emergencia veterinaria queda visible sin abrir el menú móvil; desde la ficha se abre con `?mascota=<id>`. Solo aparecen mascotas accesibles para la sesión (propietario o ayudante). El resumen usa la ficha ya cargada y las lecturas existentes de historial y tratamientos mediante `ServicioApi`, tanto en demo como con la API real. Distingue falta de registros de un error de carga y no crea datos nuevos ni enlaces públicos.
 
 ## Servicios y contratos
 
